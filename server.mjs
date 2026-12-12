@@ -11,20 +11,20 @@ const seed = {
   events: [{
     id: "evt_northstar",
     name: "Northstar Product Launch",
-    date: "2026-06-12",
+    date: "2027-01-12",
     venue: "The Grand Hall",
     guests: 100,
     tasks: [
-      ["Finalize keynote run of show","Program · Alex Morgan","2026-06-06","High",false],
-      ["Confirm final guest count with venue","Guests · Alex Morgan","2026-06-08","High",false],
-      ["Approve welcome signage proof","Signage · Paper & Pine","2026-06-07","Normal",false],
-      ["Share dietary requirements with catering","Catering · Alex Morgan","2026-06-09","Normal",false],
-      ["Test presentation and confidence monitor","Production · Soundform AV","2026-06-10","Normal",false],
-      ["Prepare check-in list and name badges","Guest experience · Alex Morgan","2026-06-11","Normal",false],
-      ["Confirm floral delivery window","Florals · Fieldwork Studio","2026-06-10","Normal",false],
-      ["Send final briefing to event team","Team · Alex Morgan","2026-06-11","Normal",true],
-      ["Sign off venue floor plan","Venue · The Grand Hall","2026-06-03","Normal",true],
-      ["Book photographer","Photo · Lumen House","2026-06-02","Normal",true]
+      ["Finalize keynote run of show","Program · Alex Morgan","2027-01-06","High",false],
+      ["Confirm final guest count with venue","Guests · Alex Morgan","2027-01-08","High",false],
+      ["Approve welcome signage proof","Signage · Paper & Pine","2027-01-07","Normal",false],
+      ["Share dietary requirements with catering","Catering · Alex Morgan","2027-01-09","Normal",false],
+      ["Test presentation and confidence monitor","Production · Soundform AV","2027-01-10","Normal",false],
+      ["Prepare check-in list and name badges","Guest experience · Alex Morgan","2027-01-11","Normal",false],
+      ["Confirm floral delivery window","Florals · Fieldwork Studio","2027-01-10","Normal",false],
+      ["Send final briefing to event team","Team · Alex Morgan","2027-01-11","Normal",true],
+      ["Sign off venue floor plan","Venue · The Grand Hall","2027-01-03","Normal",true],
+      ["Book photographer","Photo · Lumen House","2027-01-02","Normal",true]
     ].map(([name,detail,due,priority,done])=>({id:randomUUID(),name,detail,due,priority,done}))
   }]
 };

@@ -2,16 +2,16 @@ import { neon } from "@neondatabase/serverless";
 
 const SEED_EVENT_ID = "00000000-0000-4000-8000-000000000026";
 const seedTasks = [
-  ["Finalize keynote run of show", "Program · Alex Morgan", "2026-06-06", "High", false],
-  ["Confirm final guest count with venue", "Guests · Alex Morgan", "2026-06-08", "High", false],
-  ["Approve welcome signage proof", "Signage · Paper & Pine", "2026-06-07", "Normal", false],
-  ["Share dietary requirements with catering", "Catering · Alex Morgan", "2026-06-09", "Normal", false],
-  ["Test presentation and confidence monitor", "Production · Soundform AV", "2026-06-10", "Normal", false],
-  ["Prepare check-in list and name badges", "Guest experience · Alex Morgan", "2026-06-11", "Normal", false],
-  ["Confirm floral delivery window", "Florals · Fieldwork Studio", "2026-06-10", "Normal", false],
-  ["Send final briefing to event team", "Team · Alex Morgan", "2026-06-11", "Normal", true],
-  ["Sign off venue floor plan", "Venue · The Grand Hall", "2026-06-03", "Normal", true],
-  ["Book photographer", "Photo · Lumen House", "2026-06-02", "Normal", true],
+  ["Finalize keynote run of show", "Program · Alex Morgan", "2027-01-06", "High", false],
+  ["Confirm final guest count with venue", "Guests · Alex Morgan", "2027-01-08", "High", false],
+  ["Approve welcome signage proof", "Signage · Paper & Pine", "2027-01-07", "Normal", false],
+  ["Share dietary requirements with catering", "Catering · Alex Morgan", "2027-01-09", "Normal", false],
+  ["Test presentation and confidence monitor", "Production · Soundform AV", "2027-01-10", "Normal", false],
+  ["Prepare check-in list and name badges", "Guest experience · Alex Morgan", "2027-01-11", "Normal", false],
+  ["Confirm floral delivery window", "Florals · Fieldwork Studio", "2027-01-10", "Normal", false],
+  ["Send final briefing to event team", "Team · Alex Morgan", "2027-01-11", "Normal", true],
+  ["Sign off venue floor plan", "Venue · The Grand Hall", "2027-01-03", "Normal", true],
+  ["Book photographer", "Photo · Lumen House", "2027-01-02", "Normal", true],
 ];
 
 let sqlClient;
@@ -51,7 +51,7 @@ async function initializeDatabase() {
   const found = await sql`SELECT id FROM events WHERE id = ${SEED_EVENT_ID}::uuid`;
   if (!found.length) {
     await sql`INSERT INTO events (id,name,event_date,venue,guest_count)
-      VALUES (${SEED_EVENT_ID}::uuid,'Northstar Product Launch','2026-06-12','The Grand Hall',100)`;
+      VALUES (${SEED_EVENT_ID}::uuid,'Northstar Product Launch','2027-01-12','The Grand Hall',100)`;
     for (const [title, detail, due, priority, completed] of seedTasks) {
       await sql`INSERT INTO tasks (event_id,title,detail,due_date,priority,completed)
         VALUES (${SEED_EVENT_ID}::uuid,${title},${detail},${due}::date,${priority},${completed})`;
