@@ -59,7 +59,14 @@ async function initializeDatabase() {
   }
 }
 
-const dateOnly = (value) => value ? String(value).slice(0, 10) : "";
+const dateOnly = (value) => {
+  if (!value) return "";
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const text = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
+};
 const mapEvent = (e) => ({ id: e.id, name: e.name, date: dateOnly(e.event_date), venue: e.venue, guests: e.guest_count });
 const mapTask = (t) => ({ id: t.id, event_id: t.event_id, name: t.title, detail: t.detail, due: dateOnly(t.due_date), priority: t.priority, done: t.completed });
 
