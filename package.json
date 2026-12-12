@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "npx vercel dev",
     "start": "npx vercel dev",
-    "check": "node --check app.js && node --check api/_lib/auth.js && node --check api/_lib/db.js && node --check api/auth/[...all].js && node --check api/state.js && node --check api/events.js && node --check api/tasks.js && node --check api/tasks/[id].js && node --check api/mcp.js && node --check api/mcp-tokens.js"
+    "check": "node --check app.js && node --check api/_lib/auth.js && node --check api/_lib/db.js && node --check api/auth/[...all].js && node --check api/auth/get-session.js && node --check api/auth/sign-out.js && node --check api/auth/sign-in/email.js && node --check api/auth/sign-up/email.js && node --check api/state.js && node --check api/events.js && node --check api/tasks.js && node --check api/tasks/[id].js && node --check api/mcp.js && node --check api/mcp-tokens.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
