@@ -1,43 +1,40 @@
 # EventOps
 
-EventOps is a small event-planning workspace designed for the Volopay Product & Tech assignment. Claude creates event plans and tasks through MCP; EventOps stores them, lets a person review and edit task status, and keeps them available online. The app contains no AI model calls or AI API keys.
+EventOps is a browser-based event-planning workspace built for the Volopay Product & Tech assignment. A person manages events and tasks in the dashboard, while Claude can use the same workspace through the MCP endpoint. EventOps does not call an AI model or require AI API keys.
 
 ## Deploy with GitHub and Vercel
 
-1. Create a GitHub repository and push the contents of this folder to its root.
-2. In Vercel, import that GitHub repository.
-3. In the Vercel project's Storage/Marketplace area, install and connect a Neon Postgres database. Vercel should add `DATABASE_URL` to the project environment. If it does not, add the pooled Neon connection string as `DATABASE_URL` in Project Settings → Environment Variables, for Preview and Production.
-4. Deploy. The first API request creates the `events` and `tasks` tables and seeds one clearly fictional Northstar demo event. `schema.sql` documents the schema.
-5. Open the deployment URL. The app calls Vercel Functions under `/api/` and reads/writes the connected Postgres database.
+1. Push this repository to GitHub and import it into Vercel.
+2. Connect a Neon Postgres database. Make sure Vercel has the pooled connection string as `DATABASE_URL`.
+3. In Vercel → Project Settings → Environment Variables, set `BETTER_AUTH_SECRET` to a unique random secret of at least 32 characters and `BETTER_AUTH_URL` to the canonical deployment URL without a trailing slash. Add these to Production, and to Preview/Development if you use those environments. Never commit the real secret.
+4. Deploy. The first authenticated API request creates the auth, event, task, and token tables. Each new account gets a private workspace with fictional starter data.
+5. Open the Vercel URL from a desktop or laptop browser and create an account. The responsive dashboard is served as static files; its `/api/` routes run as Vercel Node.js Functions.
 
-No build command or framework preset is required. Vercel serves `index.html` and `app.js` as static assets and deploys the `api/` handlers as Node.js Functions. For local development, run `npm install`, then `npx vercel dev` from this folder after adding `DATABASE_URL` to `.env.local`.
+For local development, copy `.env.example` to `.env.local`, fill in a database URL, a separate random `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL=http://localhost:3000`. Then run `npm install` and `npx vercel dev`.
 
 ## Connect Claude to MCP
 
-After deployment, the Streamable HTTP MCP endpoint is:
+The endpoint is:
 
 ```text
 https://YOUR-VERCEL-DOMAIN/api/mcp
 ```
 
-Add that URL as a remote MCP connector in Claude. It supports `initialize`, `tools/list`, and `tools/call` over HTTP POST. Available tools are:
+Sign in to EventOps and choose **MCP access** to create a personal Claude token. Copy the token while it is shown; EventOps stores only its hash and cannot display it again. Configure Claude's remote MCP connector with the endpoint URL and the token as a Bearer token. You can revoke tokens from the same panel. MCP event and task tools act only within the token owner's workspace.
 
-- `list_events`
-- `create_event`
-- `list_tasks`
-- `create_task`
-- `update_task`
+Available tools: `list_events`, `create_event`, `list_tasks`, `create_task`, and `update_task`.
 
-Example request to Claude: “Create a 100-person product launch at The Grand Hall on 2027-06-12. Add tasks for catering, sound, signage, and guest check-in with sensible deadlines.” Claude should call EventOps tools; the saved event and tasks then appear in the dashboard.
+## Accounts and data protection
 
-## Demo data and access
-
-The dashboard and MCP endpoint are public after deployment. Anyone who can reach the endpoint can create events and update tasks, so use invented demo details only. Do not put real attendee, customer, payment, or confidential business information into this evaluation app.
+Email/password sign-up and sign-in use Better Auth, 12-character minimum passwords, secure session cookies, and rate limits. Event and task API queries are scoped to the signed-in account. The MCP endpoint requires a personal Bearer token and uses the same account scope. Password reset and email verification are not configured because no email delivery provider is connected; add a transactional email provider before relying on account recovery or verified email ownership.
 
 ## Files
 
 - `index.html`, `app.js`: responsive dashboard and browser interactions.
-- `api/`: Vercel API Functions for state, event/task writes, and MCP.
-- `api/_lib/db.js`: Neon Postgres access, schema initialization, and demo seed.
-- `schema.sql`: readable database schema.
-- `.env.example`: placeholder environment variable name; never put a real database URL in GitHub.
+- `api/auth/`: sign-up, sign-in, session, and sign-out endpoints.
+- `api/_lib/auth.js`: Better Auth sessions and user lookup.
+- `api/_lib/db.js`: Neon access, account-scoped event/task queries, and starter data.
+- `api/mcp-tokens.js`: personal MCP token creation and revocation.
+- `api/`: Vercel Functions for application and MCP APIs.
+- `schema.sql`: event/task schema reference.
+- `.env.example`: environment variable template; do not put real secrets in GitHub.
