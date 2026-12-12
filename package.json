@@ -1,0 +1,17 @@
+{
+  "name": "eventops",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx vercel dev",
+    "start": "npx vercel dev",
+    "check": "node --check app.js && node --check api/_lib/db.js && node --check api/state.js && node --check api/events.js && node --check api/tasks.js && node --check api/tasks/[id].js && node --check api/mcp.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

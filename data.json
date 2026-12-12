@@ -1,0 +1,93 @@
+{
+  "events": [
+    {
+      "id": "evt_northstar",
+      "name": "Northstar Product Launch",
+      "date": "2026-06-12",
+      "venue": "The Grand Hall",
+      "guests": 100,
+      "tasks": [
+        {
+          "id": "f8c82616-031f-445d-bdaf-1c7e9c6b8fdb",
+          "name": "Finalize keynote run of show",
+          "detail": "Program · Alex Morgan",
+          "due": "2026-06-06",
+          "priority": "High",
+          "done": false
+        },
+        {
+          "id": "7ba1e7f6-95f5-40ac-9ffd-e6002e673774",
+          "name": "Confirm final guest count with venue",
+          "detail": "Guests · Alex Morgan",
+          "due": "2026-06-08",
+          "priority": "High",
+          "done": false
+        },
+        {
+          "id": "89bafe18-5c0f-488a-af49-7e18e8e75a6f",
+          "name": "Approve welcome signage proof",
+          "detail": "Signage · Paper & Pine",
+          "due": "2026-06-07",
+          "priority": "Normal",
+          "done": false
+        },
+        {
+          "id": "1e07e8a1-ac33-4c02-87df-d27ae6c16f30",
+          "name": "Share dietary requirements with catering",
+          "detail": "Catering · Alex Morgan",
+          "due": "2026-06-09",
+          "priority": "Normal",
+          "done": false
+        },
+        {
+          "id": "b985fb24-559c-42aa-bf50-b31774bd6bab",
+          "name": "Test presentation and confidence monitor",
+          "detail": "Production · Soundform AV",
+          "due": "2026-06-10",
+          "priority": "Normal",
+          "done": false
+        },
+        {
+          "id": "111ed481-50ae-465d-889c-3f6044431e9d",
+          "name": "Prepare check-in list and name badges",
+          "detail": "Guest experience · Alex Morgan",
+          "due": "2026-06-11",
+          "priority": "Normal",
+          "done": false
+        },
+        {
+          "id": "e37b8769-00a4-45c6-a776-b5d82e995ffc",
+          "name": "Confirm floral delivery window",
+          "detail": "Florals · Fieldwork Studio",
+          "due": "2026-06-10",
+          "priority": "Normal",
+          "done": false
+        },
+        {
+          "id": "4dcd8589-ca63-4abf-8af1-92e18d42cc20",
+          "name": "Send final briefing to event team",
+          "detail": "Team · Alex Morgan",
+          "due": "2026-06-11",
+          "priority": "Normal",
+          "done": true
+        },
+        {
+          "id": "3e1c4996-79df-4756-95e6-63924bc02ed3",
+          "name": "Sign off venue floor plan",
+          "detail": "Venue · The Grand Hall",
+          "due": "2026-06-03",
+          "priority": "Normal",
+          "done": true
+        },
+        {
+          "id": "c286835c-ed71-4a41-9e3c-8c6504fc6cfd",
+          "name": "Book photographer",
+          "detail": "Photo · Lumen House",
+          "due": "2026-06-02",
+          "priority": "Normal",
+          "done": true
+        }
+      ]
+    }
+  ]
+}
