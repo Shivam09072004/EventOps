@@ -74,22 +74,22 @@ const dateOnly = (value) => {
 const mapEvent = (e) => ({ id: e.id, name: e.name, date: dateOnly(e.event_date), venue: e.venue, guests: e.guest_count });
 const mapTask = (t) => ({ id: t.id, event_id: t.event_id, name: t.title, detail: t.detail, due: dateOnly(t.due_date), priority: t.priority, done: t.completed });
 
-async function ensureUserEvent(userId) {
+async function removeLegacyDemoEvent(userId) {
   const sql = database();
-  const found = await sql`SELECT id FROM events WHERE owner_id=${userId} ORDER BY created_at ASC LIMIT 1`;
-  if (found.length) return;
-  const rows = await sql`INSERT INTO events (owner_id,name,event_date,venue,guest_count)
-    VALUES (${userId},'Northstar Product Launch','2027-01-12','The Grand Hall',100)
-    RETURNING id`;
-  for (const [title, detail, due, priority, completed] of seedTasks) {
-    await sql`INSERT INTO tasks (event_id,title,detail,due_date,priority,completed)
-      VALUES (${rows[0].id},${title},${detail},${due}::date,${priority},${completed})`;
+  const demoEvents = await sql`SELECT id FROM events
+    WHERE owner_id=${userId} AND name='Northstar Product Launch'
+      AND event_date='2027-01-12'::date AND venue='The Grand Hall' AND guest_count=100`;
+  const expected = new Set(seedTasks.map(([title]) => title));
+  for (const event of demoEvents) {
+    const tasks = await sql`SELECT title FROM tasks WHERE event_id=${event.id}`;
+    if (tasks.length !== expected.size || tasks.some(({ title }) => !expected.has(title))) continue;
+    await sql`DELETE FROM events WHERE id=${event.id} AND owner_id=${userId}`;
   }
 }
 
 export async function getState(userId) {
   await ensureDatabase();
-  await ensureUserEvent(userId);
+  await removeLegacyDemoEvent(userId);
   const sql = database();
   const events = await sql`SELECT id,name,event_date,venue,guest_count FROM events WHERE owner_id=${userId} ORDER BY created_at DESC`;
   const tasks = await sql`SELECT t.id,t.event_id,t.title,t.detail,t.due_date,t.priority,t.completed FROM tasks t JOIN events e ON e.id=t.event_id WHERE e.owner_id=${userId} ORDER BY t.created_at DESC`;
