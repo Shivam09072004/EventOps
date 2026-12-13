@@ -121,15 +121,18 @@ function syncTaskCheckbox(taskId) {
     const visibleByFilter = filter === "all" || (filter === "done" ? task.done : !task.done);
     if (!visibleByFilter && (currentView === "overview" || currentView === "my-tasks")) row.remove();
   });
-  updateStats();
-  if (currentView === "overview" && active?.id === db.events.find((event) => event.tasks?.some((item) => item.id === taskId))?.id) {
-    const tasks = active.tasks || [];
+  const owningEvent = db.events.find((item) => item.tasks?.some((entry) => entry.id === taskId));
+  const eventCard = owningEvent && Array.from(document.querySelectorAll("[data-event-card]")).find((card) => card.dataset.eventCard === owningEvent.id);
+  if (eventCard && owningEvent) {
+    const tasks = owningEvent.tasks || [];
     const completed = tasks.filter((item) => item.done).length;
-    $("#progressText").textContent = `${completed} of ${tasks.length} tasks complete`;
-    $("#progressbar").style.width = `${tasks.length ? completed / tasks.length * 100 : 0}%`;
-    $("#taskCount").textContent = `${tasks.length} tasks`;
-    renderAside();
+    const progress = eventCard.querySelector(".event-progress i");
+    if (progress) progress.style.width = (tasks.length ? completed / tasks.length * 100 : 0) + "%";
+    const summary = eventCard.querySelector(".event-progress-row span");
+    if (summary) summary.textContent = completed + " of " + tasks.length + " tasks complete";
   }
+  updateStats();
+  if (currentView === "overview") renderAside();
 }
 
 async function persistTaskState(taskId, lastSaved) {
@@ -204,28 +207,35 @@ function renderOverview() {
   $("#emptyState").hidden = currentView !== "overview" || hasEvents;
   $("#contentView").hidden = currentView === "overview";
   if (currentView !== "overview") return;
-  if (!active) {
-    updateStats();
-    return;
-  }
-  const tasks = active.tasks || [];
-  const visibleTasks = tasks.filter((task) => filter === "all" || (filter === "done" ? task.done : !task.done));
-  const completed = tasks.filter((task) => task.done).length;
-  const upcomingGuestTask = tasks.find((task) => task.name.toLowerCase().includes("guest count"));
-  $("#heroName").textContent = active.name;
-  $("#heroDate").textContent = dateLabel(active.date);
-  $("#heroVenue").textContent = active.venue || "Venue to be confirmed";
-  $("#heroGuests").textContent = `${Number(active.guests) || 0} guests`;
-  $("#progressText").textContent = `${completed} of ${tasks.length} tasks complete`;
-  $("#progressbar").style.width = `${tasks.length ? completed / tasks.length * 100 : 0}%`;
-  $("#taskCount").textContent = `${tasks.length} tasks`;
-  $("#tasks").innerHTML = renderTaskRows(visibleTasks.map((task) => ({ task, event: active })));
-  $("#guestCountDate").textContent = upcomingGuestTask ? fullDateLabel(upcomingGuestTask.due) : "No guest-count deadline set";
-  $("#walkthroughDate").textContent = "Add a venue task to see it here";
+  active = db.events.find((event) => event.id === active?.id) || db.events[0] || null;
+  if (!hasEvents) { updateStats(); return; }
+
+  const eventsHost = $("#dashboardEvents");
+  eventsHost.innerHTML = db.events.map((event) => {
+    const tasks = event.tasks || [];
+    const completed = tasks.filter((task) => task.done).length;
+    const progress = tasks.length ? Math.round(completed / tasks.length * 100) : 0;
+    const state = tasks.length && completed === tasks.length ? "On track" : tasks.length ? "In progress" : "Getting started";
+    return '<button type="button" class="dashboard-event ' + (event.id === active.id ? "selected" : "") + '" data-select-event="' + esc(event.id) + '" data-event-card="' + esc(event.id) + '" aria-pressed="' + (event.id === active.id) + '">' +
+      '<div class="event-topline"><span class="event-symbol">' + esc(event.name.slice(0, 1).toUpperCase()) + '</span><span class="event-status">' + state + '</span></div>' +
+      '<h3>' + esc(event.name) + '</h3><div class="event-meta"><span>▦ ' + esc(fullDateLabel(event.date)) + '</span><span>⌖ ' + esc(event.venue || "Venue to be confirmed") + '</span></div>' +
+      '<div class="event-progress-row"><span>' + completed + ' of ' + tasks.length + ' tasks complete</span><span>' + progress + '%</span></div><div class="event-progress"><i style="width:' + progress + '%"></i></div>' +
+      '<span class="event-select-hint">' + (event.id === active.id ? "Selected for quick task entry" : "Select to add a task") + '</span></button>';
+  }).join("");
+
+  const allTasks = db.events.flatMap((event) => (event.tasks || []).map((task) => ({ task, event })));
+  const visibleTasks = allTasks.filter(({ task }) => filter === "all" || (filter === "done" ? task.done : !task.done));
+  $("#tasks").innerHTML = renderTaskRows(visibleTasks, true);
+  $("#taskCount").textContent = allTasks.length + " tasks · " + active.name;
+  $("#taskContext").textContent = "New task goes to " + active.name;
+  document.querySelectorAll(".filter[data-filter]").forEach((button) => button.classList.toggle("on", button.dataset.filter === filter));
+  eventsHost.querySelectorAll("[data-select-event]").forEach((button) => button.addEventListener("click", () => {
+    active = db.events.find((event) => event.id === button.dataset.selectEvent) || active;
+    renderOverview();
+  }));
   updateStats();
   renderAside();
 }
-
 function renderCollectionView() {
   const container = $("#contentView");
   if (currentView === "all-events") {
@@ -288,9 +298,7 @@ document.querySelectorAll(".filter[data-filter]").forEach((button) => button.add
 
 $("#newEvent").onclick = $("#sideNew").onclick = $("#emptyCreateEvent").onclick = () => open("#eventBack");
 $("#emptyConnectClaude").onclick = () => { mcpButton.click(); };
-$("#jumpToTasks").onclick = () => $("#taskPanel").scrollIntoView({ behavior: "smooth", block: "center" });
-$("#initialCalendar").onclick = () => setView("all-events");
-$("#initialVendors").onclick = () => setView("vendors");
+$("#viewAllEventsDash").onclick = () => setView("all-events");
 $("#notifications").onclick = () => {
   const openCount = db.events.flatMap((event) => event.tasks || []).filter((task) => !task.done).length;
   if (!openCount) return toast("You’re all caught up. No open tasks.");
@@ -462,7 +470,7 @@ function startTour() {
   if ($("#appShell").hidden) return;
   tourSteps = [
     { target: "#navMenu", title: "Move around your workspace", text: "Open your events, see all your tasks, and find account settings from this menu." },
-    { target: db.events.length ? "#heroPanel" : "#emptyState", title: db.events.length ? "Your event at a glance" : "Start with an event", text: db.events.length ? "Your selected event, venue, date, guest count, and progress are shown here." : "Create an event here, or ask Claude to make one after connecting MCP." },
+    { target: db.events.length ? "#heroPanel" : "#emptyState", title: db.events.length ? "All your events" : "Start with an event", text: db.events.length ? "Your event plans, dates, venues, and progress are shown together here. Select one to add a task." : "Create an event here, or ask Claude to make one after connecting MCP." },
     { target: db.events.length ? "#taskPanel" : "#emptySteps", title: "Keep the next steps clear", text: db.events.length ? "Filter tasks, complete them, or use the menu to edit a task’s name, due date, and priority." : "Claude-created tasks will show here after you create your first event." },
     { target: "#mcpAccess", title: "Connect Claude when you’re ready", text: "Create a private EventOps token here, add the MCP URL to Claude, then ask Claude to create an event." },
   ];
