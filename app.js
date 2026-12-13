@@ -99,54 +99,91 @@ function findTask(taskId) {
   return db.events.flatMap((event) => event.tasks || []).find((item) => item.id === taskId);
 }
 
-async function toggleTask(taskId) {
+function syncTaskCheckbox(taskId) {
   const task = findTask(taskId);
   if (!task) return;
-  const existing = pendingTaskStates.get(taskId);
-  const previous = existing ? existing.previous : task.done;
-  task.done = !task.done;
-  pendingTaskStates.set(taskId, { desired: task.done, previous });
-  render();
-  toast(task.done ? "Task marked complete" : "Task reopened");
-  if (pendingTaskWrites.has(taskId)) return;
+  document.querySelectorAll("[data-task]").forEach((button) => {
+    if (button.dataset.task !== taskId) return;
+    button.classList.toggle("done", task.done);
+    button.textContent = task.done ? "✓" : "";
+    button.setAttribute("aria-label", `${task.done ? "Reopen" : "Complete"} ${task.name}`);
+    button.setAttribute("aria-pressed", String(task.done));
+    button.setAttribute("aria-busy", String(pendingTaskStates.has(taskId)));
+    const row = button.closest(".task");
+    if (!row) return;
+    row.classList.toggle("done", task.done);
+    const tag = row.querySelector(".tag");
+    if (tag) {
+      tag.className = `tag ${task.done ? "done" : task.priority === "High" ? "high" : "normal"}`;
+      tag.textContent = task.done ? "Complete" : task.priority || "Normal";
+    }
+    row.querySelector(".due")?.classList.toggle("soon", !task.done && task.priority === "High");
+    const visibleByFilter = filter === "all" || (filter === "done" ? task.done : !task.done);
+    if (!visibleByFilter && (currentView === "overview" || currentView === "my-tasks")) row.remove();
+  });
+  updateStats();
+  if (currentView === "overview" && active?.id === db.events.find((event) => event.tasks?.some((item) => item.id === taskId))?.id) {
+    const tasks = active.tasks || [];
+    const completed = tasks.filter((item) => item.done).length;
+    $("#progressText").textContent = `${completed} of ${tasks.length} tasks complete`;
+    $("#progressbar").style.width = `${tasks.length ? completed / tasks.length * 100 : 0}%`;
+    $("#taskCount").textContent = `${tasks.length} tasks`;
+    renderAside();
+  }
+}
 
+async function persistTaskState(taskId, lastSaved) {
+  if (pendingTaskWrites.has(taskId)) return;
   pendingTaskWrites.add(taskId);
   try {
     while (pendingTaskStates.has(taskId)) {
       const requested = pendingTaskStates.get(taskId).desired;
       await api(`/api/tasks/${encodeURIComponent(taskId)}`, "PATCH", { completed: requested });
-      const latest = pendingTaskStates.get(taskId);
-      if (latest?.desired === requested) pendingTaskStates.delete(taskId);
+      lastSaved = requested;
+      if (pendingTaskStates.get(taskId)?.desired === requested) pendingTaskStates.delete(taskId);
     }
-    render();
   } catch (error) {
-    const latest = pendingTaskStates.get(taskId);
+    const task = findTask(taskId);
     pendingTaskStates.delete(taskId);
-    const currentTask = findTask(taskId);
-    if (currentTask && latest) currentTask.done = latest.previous;
-    render();
+    if (task) task.done = lastSaved;
+    syncTaskCheckbox(taskId);
     toast(`Could not save task: ${error.message}`);
   } finally {
     pendingTaskWrites.delete(taskId);
+    syncTaskCheckbox(taskId);
   }
 }
 
-function bindTaskActions(root = document) {
-  root.querySelectorAll("[data-task]").forEach((button) => {
-    button.onclick = () => toggleTask(button.dataset.task);
-  });
-  root.querySelectorAll("[data-edit-task]").forEach((button) => {
-    button.onclick = () => {
-      const task = db.events.flatMap((event) => event.tasks || []).find((item) => item.id === button.dataset.editTask);
-      if (!task) return;
-      $("#editTaskId").value = task.id;
-      $("#editTaskName").value = task.name;
-      $("#editTaskDate").value = task.due || "";
-      $("#editTaskPriority").value = task.priority || "Normal";
-      open("#editTaskBack");
-    };
-  });
+function toggleTask(taskId) {
+  const task = findTask(taskId);
+  if (!task) return;
+  const existing = pendingTaskStates.get(taskId);
+  const lastSaved = existing ? existing.lastSaved : task.done;
+  task.done = !task.done;
+  pendingTaskStates.set(taskId, { desired: task.done, lastSaved });
+  syncTaskCheckbox(taskId);
+  toast(task.done ? "Task marked complete" : "Task reopened");
+  void persistTaskState(taskId, lastSaved);
 }
+
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-task]") : null;
+  if (!button) return;
+  event.preventDefault();
+  toggleTask(button.dataset.task);
+}, true);
+
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-edit-task]") : null;
+  if (!button) return;
+  const task = findTask(button.dataset.editTask);
+  if (!task) return;
+  $("#editTaskId").value = task.id;
+  $("#editTaskName").value = task.name;
+  $("#editTaskDate").value = task.due || "";
+  $("#editTaskPriority").value = task.priority || "Normal";
+  open("#editTaskBack");
+}, true);
 
 function renderAside() {
   const aside = $("#dynamicAside");
@@ -187,7 +224,6 @@ function renderOverview() {
   $("#walkthroughDate").textContent = "Add a venue task to see it here";
   updateStats();
   renderAside();
-  bindTaskActions($("#tasks"));
 }
 
 function renderCollectionView() {
@@ -203,7 +239,6 @@ function renderCollectionView() {
       .filter(({ task }) => filter === "all" || (filter === "done" ? task.done : !task.done));
     container.innerHTML = `<div class="view-heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h1>My tasks</h1><p>See your next actions across every event.</p></div><div class="filters"><button class="filter ${filter === "all" ? "on" : ""}" data-task-filter="all">All</button><button class="filter ${filter === "open" ? "on" : ""}" data-task-filter="open">To do</button><button class="filter ${filter === "done" ? "on" : ""}" data-task-filter="done">Done</button></div></div><div class="panel task-panel">${renderTaskRows(tasks, true)}</div>`;
     container.querySelectorAll("[data-task-filter]").forEach((button) => { button.onclick = () => { filter = button.dataset.taskFilter; render(); }; });
-    bindTaskActions(container);
   } else if (currentView === "vendors") {
     container.innerHTML = `<div class="view-heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h1>Vendors</h1><p>Keep vendor follow-ups attached to the event they belong to.</p></div></div><div class="empty-panel"><div class="empty-icon">♧</div><h2>Vendor records are not set up yet</h2><p>EventOps currently tracks event plans and tasks. Add vendor follow-ups as tasks, such as “Confirm catering menu” or “Check AV setup.”</p><button class="primary" id="vendorAddTask" ${active ? "" : "disabled"}>＋ Add a task to ${active ? esc(active.name) : "an event"}</button></div>`;
     $("#vendorAddTask")?.addEventListener("click", () => active ? open("#taskBack") : setView("all-events"));
@@ -215,7 +250,6 @@ function renderCollectionView() {
     container.innerHTML = `<div class="view-heading"><div><div class="eyebrow">EVENTOPS GUIDE</div><h1>Help center</h1><p>Get started with your event workspace.</p></div><button class="secondary" id="helpTour">Take the product tour</button></div><div class="help-grid"><article><span>01</span><h2>Ask Claude to plan</h2><p>Connect Claude to EventOps through MCP, then ask it to create an event and planning tasks.</p></article><article><span>02</span><h2>Review your event</h2><p>Your saved event and task list appear in EventOps, where you can track progress.</p></article><article><span>03</span><h2>Keep the plan current</h2><p>Complete tasks, edit task details, or add new steps as plans change.</p></article></div>`;
     $("#helpTour")?.addEventListener("click", startTour);
   }
-  $("#contentView").querySelectorAll("[data-task]").length && bindTaskActions(container);
 }
 
 function render() {
