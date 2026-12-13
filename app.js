@@ -6,6 +6,8 @@ let currentView = "overview";
 let signedInUser = null;
 let tourStep = 0;
 let tourSteps = [];
+const pendingTaskStates = new Map();
+const pendingTaskWrites = new Set();
 
 const today = new Date();
 const dateLabel = (value) => {
@@ -77,13 +79,15 @@ function updateStats() {
   notes[3].textContent = allTasks.length ? `${Math.round(completed / allTasks.length * 100)}% of your plan` : "Add your first task";
   $("#eventCount").textContent = db.events.length;
   $("#taskCountNav").textContent = openTasks.length;
+  const notificationDot = $("#notifications .dot");
+  if (notificationDot) notificationDot.hidden = openTasks.length === 0;
 }
 
 function renderTaskRows(tasks, showEvent = false) {
   if (!tasks.length) return '<div class="empty">No tasks yet. Add a task to make the next step clear.</div>';
   return tasks.map(({ task, event }) => `
     <div class="task ${task.done ? "done" : ""}">
-      <button class="check ${task.done ? "done" : ""}" data-task="${esc(task.id)}" aria-label="${task.done ? "Reopen" : "Complete"} ${esc(task.name)}">${task.done ? "✓" : ""}</button>
+      <button class="check ${task.done ? "done" : ""}" data-task="${esc(task.id)}" aria-label="${task.done ? "Reopen" : "Complete"} ${esc(task.name)}" aria-pressed="${task.done}" aria-busy="${pendingTaskStates.has(task.id)}">${task.done ? "✓" : ""}</button>
       <div class="task-copy"><div class="taskname">${esc(task.name)}</div><div class="tasksub">${showEvent ? `${esc(event.name)} · ` : ""}${esc(task.detail || "Planning")}</div></div>
       <span class="due ${!task.done && task.priority === "High" ? "soon" : ""}">${esc(dateLabel(task.due))}</span>
       <span class="tag ${task.done ? "done" : task.priority === "High" ? "high" : "normal"}">${task.done ? "Complete" : esc(task.priority || "Normal")}</span>
@@ -91,17 +95,45 @@ function renderTaskRows(tasks, showEvent = false) {
     </div>`).join("");
 }
 
+function findTask(taskId) {
+  return db.events.flatMap((event) => event.tasks || []).find((item) => item.id === taskId);
+}
+
+async function toggleTask(taskId) {
+  const task = findTask(taskId);
+  if (!task) return;
+  const existing = pendingTaskStates.get(taskId);
+  const previous = existing ? existing.previous : task.done;
+  task.done = !task.done;
+  pendingTaskStates.set(taskId, { desired: task.done, previous });
+  render();
+  toast(task.done ? "Task marked complete" : "Task reopened");
+  if (pendingTaskWrites.has(taskId)) return;
+
+  pendingTaskWrites.add(taskId);
+  try {
+    while (pendingTaskStates.has(taskId)) {
+      const requested = pendingTaskStates.get(taskId).desired;
+      await api(`/api/tasks/${encodeURIComponent(taskId)}`, "PATCH", { completed: requested });
+      const latest = pendingTaskStates.get(taskId);
+      if (latest?.desired === requested) pendingTaskStates.delete(taskId);
+    }
+    render();
+  } catch (error) {
+    const latest = pendingTaskStates.get(taskId);
+    pendingTaskStates.delete(taskId);
+    const currentTask = findTask(taskId);
+    if (currentTask && latest) currentTask.done = latest.previous;
+    render();
+    toast(`Could not save task: ${error.message}`);
+  } finally {
+    pendingTaskWrites.delete(taskId);
+  }
+}
+
 function bindTaskActions(root = document) {
   root.querySelectorAll("[data-task]").forEach((button) => {
-    button.onclick = async () => {
-      const task = db.events.flatMap((event) => event.tasks || []).find((item) => item.id === button.dataset.task);
-      if (!task) return;
-      try {
-        await api(`/api/tasks/${encodeURIComponent(task.id)}`, "PATCH", { completed: !task.done });
-        await refresh(active?.id);
-        toast(task.done ? "Task reopened" : "Task marked complete");
-      } catch (error) { toast(error.message); }
-    };
+    button.onclick = () => toggleTask(button.dataset.task);
   });
   root.querySelectorAll("[data-edit-task]").forEach((button) => {
     button.onclick = () => {
@@ -187,6 +219,7 @@ function renderCollectionView() {
 }
 
 function render() {
+  updateStats();
   if (currentView === "overview") renderOverview();
   else renderCollectionView();
   document.querySelectorAll(".navitem[data-view]").forEach((button) => {
@@ -221,6 +254,21 @@ document.querySelectorAll(".filter[data-filter]").forEach((button) => button.add
 
 $("#newEvent").onclick = $("#sideNew").onclick = $("#emptyCreateEvent").onclick = () => open("#eventBack");
 $("#emptyConnectClaude").onclick = () => { mcpButton.click(); };
+$("#jumpToTasks").onclick = () => $("#taskPanel").scrollIntoView({ behavior: "smooth", block: "center" });
+$("#initialCalendar").onclick = () => setView("all-events");
+$("#initialVendors").onclick = () => setView("vendors");
+$("#notifications").onclick = () => {
+  const openCount = db.events.flatMap((event) => event.tasks || []).filter((task) => !task.done).length;
+  if (!openCount) return toast("You’re all caught up. No open tasks.");
+  filter = "open";
+  setView("my-tasks");
+  toast(`${openCount} open task${openCount === 1 ? "" : "s"} in your workspace`);
+};
+const workspacePicker = $("#workspacePicker");
+workspacePicker.addEventListener("click", () => setView("settings"));
+workspacePicker.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setView("settings"); }
+});
 $("#cancelEvent").onclick = () => close("#eventBack");
 $("#eventBack").onclick = (event) => { if (event.target.id === "eventBack") close("#eventBack"); };
 $("#eventForm").onsubmit = async (event) => {
@@ -264,7 +312,14 @@ $("#search").onclick = () => {
   if (!query) return;
   const foundTask = db.events.flatMap((event) => event.tasks || []).find((task) => task.name.toLowerCase().includes(query.toLowerCase()));
   const foundEvent = db.events.find((event) => event.name.toLowerCase().includes(query.toLowerCase()));
-  if (foundTask) toast(`Found task: ${foundTask.name}`);
+  if (foundTask) {
+    const taskEvent = db.events.find((event) => (event.tasks || []).some((task) => task.id === foundTask.id));
+    if (taskEvent) {
+      setView("overview", taskEvent.id);
+      requestAnimationFrame(() => document.querySelector(`[data-task="${CSS.escape(foundTask.id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    }
+    toast(`Opened task: ${foundTask.name}`);
+  }
   else if (foundEvent) { setView("overview", foundEvent.id); toast(`Opened event: ${foundEvent.name}`); }
   else toast("No matching event or task");
 };
